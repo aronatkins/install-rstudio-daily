@@ -109,7 +109,7 @@ install_ubuntu() {
     REQUESTED_VERSION="$2"
 
     JSON=$(curl -s https://dailies.rstudio.com/rstudio/latest/index.json)
-    DIST_JSON=$(echo "${JSON}" | jq .products.electron.platforms['"'"${DISTRIBUTION}"'"'])
+    DIST_JSON=$(echo "${JSON}" | jq --arg dist "${DISTRIBUTION}" '.products.electron.platforms[$dist]')
     LATEST_URL=$(echo "${DIST_JSON}" | jq -r '.link')
     LATEST_VERSION=$(echo "${DIST_JSON}" | jq -r '.version')
     LATEST_URL_VERSION=$(echo "${LATEST_VERSION}" | dailyunplus)
@@ -161,23 +161,32 @@ help() {
 }
 
 FORCE="no"
-for arg in "$@"; do
-    case $arg in
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
         -f|--force)
             FORCE="yes"
             shift
             ;;
         -h|--help)
             help
-            exit
+            exit 0
+            ;;
+        -*)
+            echo "Unknown option: $1"
+            exit 1
+            ;;
+        *)
+            POSITIONAL+=("$1")
+            shift
             ;;
     esac
 done
 
 VERSION=
-if [[ $# -eq 1 ]]; then
-    VERSION="$1"
-elif [[ $# -ne 0 ]]; then
+if [[ ${#POSITIONAL[@]} -eq 1 ]]; then
+    VERSION="${POSITIONAL[0]}"
+elif [[ ${#POSITIONAL[@]} -gt 1 ]]; then
     echo "Only one (optional) version argument is supported."
     exit 1
 fi
