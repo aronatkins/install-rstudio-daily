@@ -161,23 +161,30 @@ help() {
 }
 
 FORCE="no"
+ARGS=()
 for arg in "$@"; do
     case $arg in
         -f|--force)
             FORCE="yes"
-            shift
             ;;
         -h|--help)
             help
             exit
             ;;
+        -*)
+            echo "Unknown option: ${arg}"
+            exit 1
+            ;;
+        *)
+            ARGS+=("${arg}")
+            ;;
     esac
 done
 
 VERSION=
-if [[ $# -eq 1 ]]; then
-    VERSION="$1"
-elif [[ $# -ne 0 ]]; then
+if [[ ${#ARGS[@]} -eq 1 ]]; then
+    VERSION="${ARGS[0]}"
+elif [[ ${#ARGS[@]} -ne 0 ]]; then
     echo "Only one (optional) version argument is supported."
     exit 1
 fi
