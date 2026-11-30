@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Installs the latest RStudio daily desktop build for OSX/macOS and Ubuntu(amd64)
+# Installs the latest RStudio daily desktop build for OSX/macOS and Ubuntu
 #
 # https://support.rstudio.com/hc/en-us/articles/203842428-Getting-the-newest-RStudio-builds
 
@@ -109,7 +109,11 @@ install_ubuntu() {
     REQUESTED_VERSION="$2"
 
     JSON=$(curl -s https://dailies.rstudio.com/rstudio/latest/index.json)
-    DIST_JSON=$(echo "${JSON}" | jq .products.electron.platforms['"'"${DISTRIBUTION}"'"'])
+    DIST_JSON=$(echo "${JSON}" | jq --arg distribution "${DISTRIBUTION}" '.products.electron.platforms[$distribution] // empty')
+    if [ -z "${DIST_JSON}" ] ; then
+        echo "No daily build is available for ${DISTRIBUTION}."
+        exit 1
+    fi
     LATEST_URL=$(echo "${DIST_JSON}" | jq -r '.link')
     LATEST_VERSION=$(echo "${DIST_JSON}" | jq -r '.version')
     LATEST_URL_VERSION=$(echo "${LATEST_VERSION}" | dailyunplus)
@@ -152,7 +156,7 @@ install_ubuntu() {
 help() {
     echo "$0 [-h] [-s] [-f]"
     echo ""
-    echo "Install the most recent RStudio build. Supports macOS and Ubuntu 18.04."
+    echo "Install the most recent RStudio build. Supports macOS and Ubuntu."
     echo ""
     echo "Arguments:"
     echo "  -f, --force   Force installation when the same version is already"
@@ -191,12 +195,10 @@ fi
 
 if [[ $(uname -s) = "Darwin" ]]; then
     install_macos_daily "${FORCE}" "${VERSION}"
-elif grep -q "Ubuntu 18" /etc/issue ; then
-    install_ubuntu "bionic-amd64" "${VERSION}"
-elif grep -q "Ubuntu 20" /etc/issue ; then
-    install_ubuntu "bionic-amd64" "${VERSION}"
-elif grep -q "Ubuntu 22" /etc/issue ; then
-    install_ubuntu "jammy-amd64" "${VERSION}"
+elif grep -qx "ID=ubuntu" /etc/os-release 2>/dev/null ; then
+    CODENAME=$(grep "^VERSION_CODENAME=" /etc/os-release | cut -d= -f2)
+    ARCH=$(dpkg --print-architecture)
+    install_ubuntu "${CODENAME}-${ARCH}" "${VERSION}"
 else
     echo "This script only works on OSX/macOS and Ubuntu Linux."
     exit 1
